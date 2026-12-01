@@ -1,10 +1,10 @@
 /* eslint-disable no-undef */
-const CACHE_NAME = 'algoflow-v6';
+const CACHE_NAME = 'algoflow-v7';
 const ASSETS = [
   '/',
   '/index.html',
   '/favicon.png',
-  '/favicon.svg',
+  '/favicon.ico',
   '/icon-192.png',
   '/icon-512.png',
   '/icon-maskable-512.png',

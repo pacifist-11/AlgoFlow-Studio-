@@ -1334,6 +1334,16 @@ function App() {
   const [showCode,          setShowCode]          = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isInstallable, setIsInstallable] = useState(false);
+  const [isPwaInstalled, setIsPwaInstalled] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const standalone = window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: minimal-ui)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches ||
+      window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+      window.navigator.standalone === true;
+    return standalone || safeLocalStorage.getItem('algoflow_pwa_installed') === 'true';
+  });
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
   const [treeLogPosition, setTreeLogPosition] = useState({ x: 20, y: 120 });
   const [isDraggingTreeLog, setIsDraggingTreeLog] = useState(false);
   const [treeLogSize, setTreeLogSize] = useState({ width: 580, height: 300 });
@@ -4152,10 +4162,17 @@ function App() {
   // ── Settings Modal ─────────────────────────────────────────────────────
   const isStandaloneRunning = typeof window !== 'undefined' && (
     window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: minimal-ui)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    window.matchMedia('(display-mode: window-controls-overlay)').matches ||
     window.navigator.standalone === true
   );
 
   const handleDirectInstall = async () => {
+    if (isStandaloneRunning || isPwaInstalled) {
+      showToast('✓ AlgoFlow Studio is already installed on your device!', 'success');
+      return;
+    }
     const promptEvent = deferredPrompt || (typeof window !== 'undefined' ? window.deferredPrompt : null);
     if (promptEvent) {
       try {
@@ -4165,22 +4182,17 @@ function App() {
           setDeferredPrompt(null);
           if (typeof window !== 'undefined') window.deferredPrompt = null;
           setIsInstallable(false);
+          setIsPwaInstalled(true);
+          setShowInstallGuide(false);
+          safeLocalStorage.setItem('algoflow_pwa_installed', 'true');
+          showToast('✓ AlgoFlow Studio installed!', 'success');
         }
       } catch (err) {
         console.warn('Install error:', err);
+        setShowInstallGuide(true);
       }
-    } else if (isStandaloneRunning) {
-      alert('✓ AlgoFlow Studio is already installed and running in native standalone mode on your device!');
     } else {
-      const isIOS = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-      const isAndroid = typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent);
-      if (isIOS) {
-        alert('📲 To install AlgoFlow on iOS (iPhone/iPad):\n\n1. Tap the Safari Share icon (⎋ with arrow up)\n2. Scroll down and tap "Add to Home Screen" ➕\n3. Tap "Add" in top-right to install!');
-      } else if (isAndroid) {
-        alert('📲 Direct Install for Android:\n\nIf the prompt did not pop up automatically, tap Chrome’s 3 dots (⋮) in the top-right and select "Install app" or "Add to Home screen".');
-      } else {
-        alert('📲 Direct Install for Desktop (PC / Mac):\n\nClick the Install icon (⊕ or 📥) in your browser’s URL address bar to install AlgoFlow Studio as a desktop app.');
-      }
+      setShowInstallGuide(prev => !prev);
     }
   };
 
@@ -4369,14 +4381,25 @@ function App() {
             <label style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', display: 'block', marginBottom: '6px' }}>
               📥 Install Application (PWA)
             </label>
-            {isStandaloneRunning ? (
+            {(isStandaloneRunning || isPwaInstalled) ? (
               <div style={{
-                padding: '0.65rem 0.85rem', borderRadius: '10px',
-                background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.3)',
-                color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px'
+                padding: '0.75rem 0.9rem', borderRadius: '10px',
+                background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.35)',
+                color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 600, display: 'flex', flexDirection: 'column', gap: '4px'
               }}>
-                <span style={{ color: '#10b981', fontSize: '1.1rem' }}>✓</span>
-                <span>App is running in Standalone Desktop/Mobile Mode</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ color: '#10b981', fontSize: '1.1rem' }}>✓</span>
+                  <span>
+                    {isStandaloneRunning
+                      ? 'App is running in Native App Mode'
+                      : 'AlgoFlow Studio is already installed on your device'}
+                  </span>
+                </div>
+                {!isStandaloneRunning && (
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 400, paddingLeft: '24px' }}>
+                    Open it from your Home Screen or App Drawer for full-screen native mode.
+                  </div>
+                )}
               </div>
             ) : (
               <div>
@@ -4394,9 +4417,36 @@ function App() {
                   <span>📲</span>
                   <span>Install AlgoFlow Studio App</span>
                 </button>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '6px', textAlign: 'center' }}>
-                  Install directly for fast desktop/phone access, offline support &amp; native performance
-                </div>
+                {showInstallGuide ? (
+                  <div style={{
+                    marginTop: '10px', padding: '10px 12px', borderRadius: '10px',
+                    background: 'rgba(56, 189, 248, 0.1)', border: '1px solid rgba(56, 189, 248, 0.3)',
+                    color: 'var(--text-primary)', fontSize: '0.78rem', lineHeight: 1.5
+                  }}>
+                    <div style={{ fontWeight: 700, marginBottom: '4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span>📲 How to Install on Your Device</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowInstallGuide(false)}
+                        style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '0.85rem', padding: '0 4px' }}
+                        aria-label="Close install guide"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    {typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream ? (
+                      <div>1. Tap the Safari <strong>Share</strong> icon (⎋)<br />2. Tap <strong>Add to Home Screen</strong> ➕<br />3. Tap <strong>Add</strong> in the top-right</div>
+                    ) : typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent) ? (
+                      <div>Tap Chrome’s <strong>3 dots (⋮)</strong> in the top-right and select <strong>Install app</strong> or <strong>Add to Home screen</strong>.</div>
+                    ) : (
+                      <div>Click the <strong>Install icon (⊕ / 📥)</strong> on the right side of your browser’s address bar to install as a desktop app.</div>
+                    )}
+                  </div>
+                ) : (
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '6px', textAlign: 'center' }}>
+                    Install directly for fast desktop/phone access, offline support &amp; native performance
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -4512,11 +4562,26 @@ function App() {
   }, [appMode, setupComplete]);
 
   useEffect(() => {
+    if (isStandaloneRunning) {
+      safeLocalStorage.setItem('algoflow_pwa_installed', 'true');
+      setIsPwaInstalled(true);
+    } else if (typeof navigator !== 'undefined' && typeof navigator.getInstalledRelatedApps === 'function') {
+      navigator.getInstalledRelatedApps().then((apps) => {
+        if (apps && apps.length > 0) {
+          safeLocalStorage.setItem('algoflow_pwa_installed', 'true');
+          setIsPwaInstalled(true);
+        }
+      }).catch(() => {});
+    }
+
     const handler = (e) => {
       e.preventDefault();
       window.deferredPrompt = e;
       setDeferredPrompt(e);
       setIsInstallable(true);
+      setIsPwaInstalled(false);
+      setShowInstallGuide(false);
+      safeLocalStorage.removeItem('algoflow_pwa_installed');
       window.dispatchEvent(new CustomEvent('algoflow_pwa_installable', { detail: e }));
     };
     window.addEventListener('beforeinstallprompt', handler);
@@ -4525,7 +4590,11 @@ function App() {
       window.deferredPrompt = null;
       setDeferredPrompt(null);
       setIsInstallable(false);
+      setIsPwaInstalled(true);
+      setShowInstallGuide(false);
+      safeLocalStorage.setItem('algoflow_pwa_installed', 'true');
       window.dispatchEvent(new CustomEvent('algoflow_pwa_installed'));
+      showToast('✓ AlgoFlow Studio installed on your device!', 'success');
     };
     window.addEventListener('appinstalled', installedHandler);
 
@@ -4533,7 +4602,7 @@ function App() {
       window.removeEventListener('beforeinstallprompt', handler);
       window.removeEventListener('appinstalled', installedHandler);
     };
-  }, []);
+  }, [isStandaloneRunning, showToast]);
 
   const frame = timeline[currentStep] || new Frame(null, [], null);
   const progress = timeline.length > 1 ? (currentStep / (timeline.length - 1)) * 100 : 0;
