@@ -17,7 +17,7 @@ import Beginner101Visualizer from './beginners/Beginner101Visualizer.jsx';
 import FloatingAiBot from './airag/FloatingAiBot.jsx';
 import AiRagMentorStudio from './airag/AiRagMentorStudio.jsx';
 import { setScreenContext } from './screenContext.js';
-import { checkRestrictedWords } from './airag/restrictedWords.js';
+import { checkRestrictedWords, findAllRestrictedWords } from './airag/restrictedWords.js';
 import { isLineDebuggerSupported } from './languageUtils.js';
 import GoogleConnectModal from './auth/GoogleConnectModal.jsx';
 import UserProfileBadge from './auth/UserProfileBadge.jsx';
@@ -2078,31 +2078,35 @@ function App() {
     }
 
     // Check for restricted words/pornstars
-    const restrictedInName = checkRestrictedWords(nameTrimmed);
-    const restrictedInEmail = checkRestrictedWords(emailTrimmed);
-    const restrictedInText = checkRestrictedWords(feedbackText);
+    const restrictedInName = findAllRestrictedWords(nameTrimmed);
+    const restrictedInEmail = findAllRestrictedWords(emailTrimmed);
+    const restrictedInText = findAllRestrictedWords(feedbackText);
 
     let isRestricted = false;
     let restrictedWord = null;
+    let restrictedWordsList = [];
     let restrictedField = null;
 
-    if (restrictedInName) {
+    if (restrictedInName.length > 0) {
       isRestricted = true;
-      restrictedWord = restrictedInName;
+      restrictedWordsList = restrictedInName;
+      restrictedWord = restrictedInName[0];
       restrictedField = 'name';
-    } else if (restrictedInEmail) {
+    } else if (restrictedInEmail.length > 0) {
       isRestricted = true;
-      restrictedWord = restrictedInEmail;
+      restrictedWordsList = restrictedInEmail;
+      restrictedWord = restrictedInEmail[0];
       restrictedField = 'email';
-    } else if (restrictedInText) {
+    } else if (restrictedInText.length > 0) {
       isRestricted = true;
-      restrictedWord = restrictedInText;
+      restrictedWordsList = restrictedInText;
+      restrictedWord = restrictedInText[0];
       restrictedField = 'message';
     }
 
     if (isRestricted) {
-      // Show polite user warning statement telling them to rectify without echoing profane words on screen
-      triggerFeedbackError(`Inappropriate language detected in your ${restrictedField}. Please modify your input and submit again.`);
+      const flaggedDisplay = restrictedWordsList.map(w => `"${w}"`).join(', ');
+      triggerFeedbackError(`Inappropriate language detected in your ${restrictedField} (${flaggedDisplay}). Please modify your input and submit again.`);
 
       // Log restricted attempt in database
       const payload = {
@@ -2179,8 +2183,10 @@ function App() {
       triggerFeedbackError("Please enter the 6-digit verification code.");
       return;
     }
-    if (checkRestrictedWords(feedbackText)) {
-      triggerFeedbackError("You are using restricted words. Please rectify them and send again.");
+    const restrictedInOtpText = findAllRestrictedWords(feedbackText);
+    if (restrictedInOtpText.length > 0) {
+      const flaggedDisplay = restrictedInOtpText.map(w => `"${w}"`).join(', ');
+      triggerFeedbackError(`Inappropriate language detected in your message (${flaggedDisplay}). Please modify your input and submit again.`);
       return;
     }
 

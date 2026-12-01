@@ -1,8 +1,8 @@
 // Comprehensive Restricted & Profanity Word Filter Module
 // Detects English & Telugu profanities, slang, adult sites, and pornstars
 
-export function checkRestrictedWords(text) {
-  if (!text) return null;
+export function findAllRestrictedWords(text) {
+  if (!text) return [];
   
   // Normalize string to lowercase
   let raw = text.toLowerCase();
@@ -10,7 +10,7 @@ export function checkRestrictedWords(text) {
   // Allow casual colloquial student inquiry idioms (e.g. "what is this shit", "what this shit", "explain this shit", "fix this shit")
   const isColloquialInquiry = /^(what('?s|\s+is)?\s+(is\s+)?(this|the)\s+shit|what\s+this\s+shit|explain\s+(this|the)\s+shit|fix\s+(this|my)\s+shit|why\s+(is\s+)?this\s+shit)[\s?!.]*$/i.test(raw);
   if (isColloquialInquiry) {
-    return null;
+    return [];
   }
   
   // Map lookalike symbols and numbers to letters (leet-speak)
@@ -127,18 +127,19 @@ export function checkRestrictedWords(text) {
     'milf', 'anal', 'blowjob', 'creampie', 'cumshot', 'deepthroat', 'gangbang', 'hardcore', 'softcore', 'threesome', 'orgy', 'bondage', 'bdsm', 'cuckold', 'squirt', 'facial', 'voyeur', 'lesbian', 'gay', 'eboni', 'interracial', 'babe', 'shemale', 'masturbation', 'masturbate', 'groupsex', 'transsexual', 'bukkake', 'anilingus', 'cunnilingus', 'fellatio', 'fisting', 'ladyboy'
   ];
 
+  const matches = new Set();
+
   // 0. Standalone check for "mg" (shortcut for moddagudu) & standalone "trans" slur context
   for (const v of inputVariants) {
     if (/\bmg\b/i.test(v) || v === 'mg') {
-      return 'mg';
+      matches.add('mg');
     }
     // Match standalone "trans" only as an isolated word/slur, never as a prefix in technical words like transaction, transform, transitive
     if (/\btrans\b/i.test(v) && !/(transaction|transform|transfer|transmission|transitive|translation|transparent)/i.test(v)) {
-      return 'trans';
+      matches.add('trans');
     }
   }
 
-  // 1. Direct match check for badWords across all input variants
   // 1. Direct match check for badWords across all input variants
   for (const w of badWords) {
     const wAlpha = w.replace(/[^a-z0-9]/g, '');
@@ -151,7 +152,7 @@ export function checkRestrictedWords(text) {
         // Only check spaced variants with word boundaries to avoid false positives in Latin roots (e.g. contradiction, predicate)
         if (v === raw || v === leetMapped) {
           const boundaryRegex = new RegExp(`\\b${w}\\b`, 'i');
-          if (boundaryRegex.test(v)) return w;
+          if (boundaryRegex.test(v)) matches.add(w);
         }
       } else {
         if (
@@ -160,7 +161,7 @@ export function checkRestrictedWords(text) {
           (wCollapsed.length > 3 && v.includes(wCollapsed)) ||
           (wHomoglyphCollapsed.length > 3 && v.includes(wHomoglyphCollapsed))
         ) {
-          return w;
+          matches.add(w);
         }
       }
     }
@@ -174,13 +175,18 @@ export function checkRestrictedWords(text) {
       if (isWordBounded) {
         if (v === raw || v === leetMapped) {
           const boundaryRegex = new RegExp(`\\b${w}\\b`, 'i');
-          if (boundaryRegex.test(v)) return w;
+          if (boundaryRegex.test(v)) matches.add(w);
         }
       } else {
-        if (v.includes(w) || (wCollapsed.length > 3 && v.includes(wCollapsed))) return w;
+        if (v.includes(w) || (wCollapsed.length > 3 && v.includes(wCollapsed))) matches.add(w);
       }
     }
   }
 
-  return null;
+  return Array.from(matches);
+}
+
+export function checkRestrictedWords(text) {
+  const matches = findAllRestrictedWords(text);
+  return matches.length > 0 ? matches[0] : null;
 }
