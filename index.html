@@ -258,6 +258,17 @@
       }
     }, 12000);
 
+    // Capture beforeinstallprompt early (before the 2.6MB React bundle mounts)
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      window.deferredPrompt = e;
+      window.dispatchEvent(new CustomEvent('algoflow_pwa_installable', { detail: e }));
+    });
+    window.addEventListener('appinstalled', () => {
+      window.deferredPrompt = null;
+      window.dispatchEvent(new CustomEvent('algoflow_pwa_installed'));
+    });
+
     // Register Service Worker for PWA installation & offline caching (Production only)
     if ('serviceWorker' in navigator) {
       const isLocalhost = Boolean(

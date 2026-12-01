@@ -4437,9 +4437,9 @@ function App() {
                     {typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream ? (
                       <div>1. Tap the Safari <strong>Share</strong> icon (⎋)<br />2. Tap <strong>Add to Home Screen</strong> ➕<br />3. Tap <strong>Add</strong> in the top-right</div>
                     ) : typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent) ? (
-                      <div>Tap Chrome’s <strong>3 dots (⋮)</strong> in the top-right and select <strong>Install app</strong> or <strong>Add to Home screen</strong>.</div>
+                      <div>Tap the browser’s <strong>menu (⋮ or ≡)</strong> and select <strong>Install app</strong>, <strong>Apps</strong>, or <strong>Add to Home screen</strong>.</div>
                     ) : (
-                      <div>Click the <strong>Install icon (⊕ / 📥)</strong> on the right side of your browser’s address bar to install as a desktop app.</div>
+                      <div>Click the <strong>App / Install icon (⊞+ or ⊕)</strong> on the right side of the address bar, or open browser menu <strong>(⋯ / ⋮) → Apps → Install this site as an app</strong>.</div>
                     )}
                   </div>
                 ) : (
@@ -4574,6 +4574,13 @@ function App() {
       }).catch(() => {});
     }
 
+    if (window.deferredPrompt) {
+      setDeferredPrompt(window.deferredPrompt);
+      setIsInstallable(true);
+      setIsPwaInstalled(false);
+      setShowInstallGuide(false);
+    }
+
     const handler = (e) => {
       e.preventDefault();
       window.deferredPrompt = e;
@@ -4585,6 +4592,17 @@ function App() {
       window.dispatchEvent(new CustomEvent('algoflow_pwa_installable', { detail: e }));
     };
     window.addEventListener('beforeinstallprompt', handler);
+
+    const earlyInstallableHandler = (ev) => {
+      const promptEv = ev?.detail || window.deferredPrompt;
+      if (promptEv) {
+        setDeferredPrompt(promptEv);
+        setIsInstallable(true);
+        setIsPwaInstalled(false);
+        setShowInstallGuide(false);
+      }
+    };
+    window.addEventListener('algoflow_pwa_installable', earlyInstallableHandler);
     
     const installedHandler = () => {
       window.deferredPrompt = null;
@@ -4600,6 +4618,7 @@ function App() {
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handler);
+      window.removeEventListener('algoflow_pwa_installable', earlyInstallableHandler);
       window.removeEventListener('appinstalled', installedHandler);
     };
   }, [isStandaloneRunning, showToast]);
